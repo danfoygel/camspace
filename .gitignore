@@ -1,0 +1,6 @@
+data/raw/
+pilot/cache/
+__pycache__/
+.venv/
+.DS_Store
+.claude/

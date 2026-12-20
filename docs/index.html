@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Camspace: embedding 3,800 digital cameras</title>
+  <meta name="description" content="Explore how embedding algorithms, feature choices and preprocessing change a 2-D map of 3,800 digital cameras.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="viz-root">
+  <header class="masthead">
+    <h1>Camspace</h1>
+    <p>Each dot is a digital camera (1994–2025), placed by an embedding of its specifications. Change the
+      algorithm, the features or the preprocessing on the left and watch the map rearrange.</p>
+  </header>
+
+  <div class="layout">
+    <aside class="controls" aria-label="Embedding settings">
+      <section>
+        <h2>1 · Algorithm</h2>
+        <div class="segmented" role="radiogroup" aria-label="Algorithm">
+          <label><input type="radio" name="method" value="pca"> PCA</label>
+          <label><input type="radio" name="method" value="tsne"> t-SNE</label>
+          <label><input type="radio" name="method" value="umap" checked> UMAP</label>
+          <label><input type="radio" name="method" value="axes"> 2 features</label>
+        </div>
+        <div class="params" data-for="tsne">
+          <label class="slider">Perplexity <output id="perplexity-out">30</output>
+            <input type="range" id="perplexity" min="5" max="100" step="1" value="30"></label>
+          <label class="row">Initialization
+            <select id="tsne-init"><option value="pca">PCA</option><option value="random">Random</option></select></label>
+        </div>
+        <div class="params" data-for="umap">
+          <label class="slider">Neighbors <output id="nn-out">15</output>
+            <input type="range" id="nn" min="2" max="100" step="1" value="15"></label>
+          <label class="slider">Min distance <output id="mindist-out">0.10</output>
+            <input type="range" id="mindist" min="0" max="0.99" step="0.01" value="0.1"></label>
+        </div>
+        <div class="params" data-for="axes">
+          <label class="row">X axis <select id="axis-x"></select></label>
+          <label class="row">Y axis <select id="axis-y"></select></label>
+        </div>
+        <div class="params" data-for="tsne umap">
+          <label class="row">Random seed <input type="number" id="seed" value="1" min="1" max="9999"></label>
+        </div>
+      </section>
+
+      <section>
+        <h2>2 · Cameras</h2>
+        <div class="row-pair">
+          <label class="row">From <input type="number" id="year-from" value="1994" min="1994" max="2025"></label>
+          <label class="row">to <input type="number" id="year-to" value="2025" min="1994" max="2025"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="price-only"> Only cameras with a launch price</label>
+      </section>
+
+      <section>
+        <h2>3 · Features</h2>
+        <label class="row">Preset <select id="preset"></select></label>
+        <p class="hint">The bar shows how many cameras have each value. <em>log</em> compresses skewed
+          quantities so that 100→200 g counts as much as 1000→2000 g.</p>
+        <div id="feature-list"></div>
+      </section>
+
+      <section>
+        <h2>4 · Preprocessing</h2>
+        <label class="row">Missing values
+          <select id="missing">
+            <option value="median">Fill with median</option>
+            <option value="median+flag">Fill + add “missing” flags</option>
+            <option value="drop">Drop incomplete cameras</option>
+          </select></label>
+        <label class="row">Scaling
+          <select id="scaling">
+            <option value="z">Standardize (z-score)</option>
+            <option value="minmax">Min–max to 0–1</option>
+            <option value="none">None (raw units)</option>
+          </select></label>
+      </section>
+    </aside>
+
+    <main class="stage">
+      <div class="toolbar">
+        <label class="row">Color by <select id="color-by"></select></label>
+        <label class="row" id="brand-wrap" hidden>Brand <select id="brand"></select></label>
+        <label class="row search">Find <input id="search" list="camera-names" placeholder="Camera name…" autocomplete="off"></label>
+        <datalist id="camera-names"></datalist>
+        <span id="status" class="status" aria-live="polite"></span>
+      </div>
+      <div class="plot-wrap">
+        <canvas id="plot" aria-label="Scatter plot of camera embedding" role="img"></canvas>
+        <div id="progress" class="progress" hidden><div></div></div>
+        <div id="legend" class="legend"></div>
+        <div id="tooltip" class="tooltip" hidden></div>
+        <div id="empty" class="empty" hidden></div>
+        <div class="view-tools"><span class="hint">Drag to pan · pinch or ⌘/Ctrl + scroll to zoom</span>
+          <button id="reset-view" class="ghost" type="button">Reset view</button></div>
+      </div>
+      <div class="panels">
+        <section class="panel" id="about-panel">
+          <h2 id="about-title">About this view</h2>
+          <div id="about"></div>
+          <div id="pca-loadings"></div>
+        </section>
+        <section class="panel" id="selection-panel">
+          <h2>Selected camera</h2>
+          <div id="selection"><p class="hint">Click a dot to see its specs and its ten nearest neighbours in
+            feature space, linked on the map. Neighbours that land far away on the map show what the 2-D
+            layout had to distort.</p></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <p>Data: about 3,800 cameras merged from
+      <a href="https://github.com/open-product-data/digital-cameras">Open Product Data</a> (from DPReview),
+      <a href="https://github.com/imigueldiaz/cameras_db">cameras_db</a> (from digicamdb.com),
+      <a href="https://github.com/jwillmer/dslr-model-spec-db">dslr-model-spec-db</a>,
+      <a href="https://github.com/openMVG/CameraSensorSizeDatabase">openMVG sensor database</a> and
+      <a href="https://github.com/lensfun/lensfun">lensfun</a>.
+      Prices converted with ECB exchange rates and adjusted with US CPI (World Bank). Review scores and awards
+      from DPReview, via Open Product Data.
+      UMAP by <a href="https://github.com/PAIR-code/umap-js">umap-js</a>.
+      <button id="download" class="link" type="button">Download the current layout (CSV)</button></p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
